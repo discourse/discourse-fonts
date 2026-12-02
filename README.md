@@ -21,3 +21,11 @@ gem 'discourse-fonts', path: '/path/to/discourse-fonts'
 ```
 
 Discourse symlinks the fonts in vendor/assets/fonts to the public/fonts directory, and it should update this symlink when you install the gem from the local path.
+
+### Updating Inter
+
+After replacing `vendor/assets/fonts/InterVariable.woff2`, run
+`python3 script/subset-inter.py` with FontTools and Brotli installed
+(`pip install 'fonttools[woff]'`). The script reads the Unicode ranges from
+the font definitions and checks that they cover the source font. The original
+file is used by Discourse versions that read only `variants`.
