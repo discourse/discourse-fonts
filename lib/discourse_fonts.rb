@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "inter_subsets"
+require "json"
 
 module DiscourseFonts
   VERSION = "0.0.20"
@@ -56,7 +56,7 @@ module DiscourseFonts
           font_feature_settings: "'calt' 0",
           # calt is enabled by default, but we need to disable it so it does no conflict with markdown typographer which
           # performs similar oprations.
-          subset_variants: INTER_SUBSETS.map do |name, range|
+          subset_variants: JSON.parse(File.read(File.join(path_for_fonts, "InterVariable-subsets.json"))).map do |name, range|
             { filename: "InterVariable-#{name}.woff2", format: "woff2",
               weight: "100 900", unicode_range: range }
           end,

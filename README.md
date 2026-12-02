@@ -35,10 +35,11 @@ python3.13 -m venv .venv
 ```
 
 The generator assigns characters using seven [Google Fonts subset definitions](https://github.com/googlefonts/nam-files).
+The Latin file also includes the Unicode Arrows block for navigation text.
 An eighth file covers the remaining characters in the source font. FontTools
 builds the WOFF2 files and checks character coverage and the variation axes.
 The generated CSS ranges advertise only characters assigned to each file.
 
-Commit the rebuilt files in `vendor/assets/fonts/` and `lib/inter_subsets.rb`
+Commit the rebuilt files in `vendor/assets/fonts/` and their generated `InterVariable-subsets.json` manifest
 together. The gem ships these artifacts and the original font. Python is needed
 only when regenerating them.

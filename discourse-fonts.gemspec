@@ -18,7 +18,8 @@ Gem::Specification.new do |s|
       "vendor/assets/fonts/*.woff",
       "vendor/assets/fonts/*.woff2",
       "vendor/assets/fonts/*.otf",
-      "vendor/assets/fonts/*.txt"
+      "vendor/assets/fonts/*.txt",
+      "vendor/assets/fonts/InterVariable-subsets.json"
     ]
   s.homepage = "https://github.com/discourse/discourse-fonts"
   s.license = "MIT"
