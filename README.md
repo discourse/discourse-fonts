@@ -24,8 +24,21 @@ Discourse symlinks the fonts in vendor/assets/fonts to the public/fonts director
 
 ### Updating Inter
 
-After replacing `vendor/assets/fonts/InterVariable.woff2`, run
-`python3 script/subset-inter.py` with FontTools and Brotli installed
-(`pip install 'fonttools[woff]'`). The script generates the CSS ranges from the assigned characters in the built files.
-Commit the updated fonts and generated `lib/inter_subsets.rb` together. The original
-file is used by Discourse versions that read only `variants`.
+Replace `vendor/assets/fonts/InterVariable.woff2` with the upstream font and keep
+its OFL notice alongside it. From the repository root, regenerate the web fonts
+with Python 3.13 and the pinned build dependencies:
+
+```sh
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r script/requirements-inter.txt
+.venv/bin/python script/subset-inter.py
+```
+
+The generator assigns characters using seven [Google Fonts subset definitions](https://github.com/googlefonts/nam-files).
+An eighth file covers the remaining characters in the source font. FontTools
+builds the WOFF2 files and checks character coverage and the variation axes.
+The generated CSS ranges advertise only characters assigned to each file.
+
+Commit the rebuilt files in `vendor/assets/fonts/` and `lib/inter_subsets.rb`
+together. The gem ships these artifacts and the original font. Python is needed
+only when regenerating them.
