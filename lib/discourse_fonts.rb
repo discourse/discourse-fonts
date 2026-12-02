@@ -1,18 +1,9 @@
 # frozen_string_literal: true
 
+require_relative "inter_subsets"
+
 module DiscourseFonts
   VERSION = "0.0.20"
-
-  # Last matching face wins in CSS. The first face covers symbols and remaining scripts.
-  INTER_SUBSETS = {
-    "Extended" => "U+0E00-0EFF,U+1D00-1DFF,U+2000-27FF,U+2900-2BFF,U+2E00-2EFF,U+A900-A9FF," \
-                  "U+E000-E2FF,U+EE00-EEFF,U+F600-F6FF,U+1F100-1F1FF,U+1F800-1F8FF",
-    "Cyrillic" => "U+0400-052F,U+1C80-1C8F,U+2DE0-2DFF,U+A640-A69F",
-    "Greek" => "U+0370-03FF,U+1F00-1FFF",
-    "LatinExt" => "U+0100-02FF,U+1D00-1DBF,U+1E00-1EFF,U+2C60-2C7F,U+A720-A7FF",
-    "Latin" => "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC," \
-               "U+0300-036F,U+2000-206F,U+20AC,U+2122,U+2190-2199,U+2212,U+2215,U+FEFF,U+FFFD"
-  }.freeze
 
   def self.path_for_fonts
     File.expand_path("../../vendor/assets/fonts", __FILE__)
