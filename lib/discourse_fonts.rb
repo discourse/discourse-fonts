@@ -56,11 +56,12 @@ module DiscourseFonts
           font_feature_settings: "'calt' 0",
           # calt is enabled by default, but we need to disable it so it does no conflict with markdown typographer which
           # performs similar oprations.
-          subset_variants: JSON.parse(File.read(File.join(path_for_fonts, "InterVariable-subsets.json"))).map do |name, range|
-            variant = { filename: "InterVariable-#{name}.woff2", format: "woff2",
+          # The ranges overlap and browsers prefer the last matching face, so keep the manifest order (latin last).
+          subset_variants: JSON.parse(File.read(File.join(path_for_fonts, "InterVariable-subsets.json")))["subsets"].map do |subset, range|
+            variant = { filename: "InterVariable-#{subset}.woff2", format: "woff2",
                         weight: "100 900", unicode_range: range }
             # Other subsets are often first needed after page load, and blocking would hide the whole line until they download.
-            variant[:font_display] = "swap" if name != "Latin"
+            variant[:font_display] = "swap" if subset != "latin"
             variant
           end,
           # Inter is variable font, so the same file is used for all weights.

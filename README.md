@@ -24,22 +24,14 @@ Discourse symlinks the fonts in vendor/assets/fonts to the public/fonts director
 
 ### Updating Inter
 
-Replace `vendor/assets/fonts/InterVariable.woff2` with the upstream font and keep
-its OFL notice alongside it. From the repository root, regenerate the web fonts
-with Python 3.13 and the pinned build dependencies:
+Inter is served as Unicode subsets taken from the Google Fonts build that
+[Fontsource](https://fontsource.org/fonts/inter) publishes on npm. To update them to a
+version of `@fontsource-variable/inter`, run:
 
 ```sh
-python3.13 -m venv .venv
-.venv/bin/python -m pip install -r script/requirements-inter.txt
-.venv/bin/python script/subset-inter.py
+ruby script/update-inter.rb VERSION
 ```
 
-The generator assigns characters using seven [Google Fonts subset definitions](https://github.com/googlefonts/nam-files).
-The Latin file also includes the Unicode Arrows block for navigation text.
-An eighth file covers the remaining characters in the source font. FontTools
-builds the WOFF2 files and checks character coverage and the variation axes.
-The generated CSS ranges advertise only characters assigned to each file.
-
-Commit the rebuilt files in `vendor/assets/fonts/` and their generated `InterVariable-subsets.json` manifest
-together. The gem ships these artifacts and the original font. Python is needed
-only when regenerating them.
+Commit the subset files and `InterVariable-subsets.json` together.
+`InterVariable.woff2` is the full upstream font, kept for Discourse versions
+that do not load the subsets.
