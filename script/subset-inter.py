@@ -26,7 +26,7 @@ SOURCE = FONTS / "InterVariable.woff2"
 # Superscripts and subscripts sit with Latin to keep kerning in text like H₂O.
 LATIN_BLOCKS = {"Superscripts and Subscripts"}
 # Characters outside Google's ranges, split so a page using arrows does not
-# also download every other symbol. Anything else goes to "rest".
+# also download every other symbol.
 EXTRA_BLOCKS = {
     "arrows": {"Arrows"},
     "symbols": {
