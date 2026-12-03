@@ -1,11 +1,27 @@
 # frozen_string_literal: true
 
+require "json"
+
 module DiscourseFonts
-  VERSION = "0.0.19"
+  VERSION = "0.0.20"
 
   def self.path_for_fonts
     File.expand_path("../../vendor/assets/fonts", __FILE__)
   end
+
+  def self.inter_subset_variants
+    manifest = JSON.parse(File.read(File.join(path_for_fonts, "InterVariable-subsets.json")))
+    manifest["subsets"].map do |subset|
+      {
+        filename: "InterVariable-#{subset["name"]}.woff2",
+        format: "woff2",
+        weight: "100 900",
+        unicode_range: subset["range"],
+        font_display: "swap"
+      }
+    end
+  end
+  private_class_method :inter_subset_variants
 
   def self.fonts
     @fonts ||=
@@ -61,7 +77,8 @@ module DiscourseFonts
               format: "woff2",
               weight: "100 900"
             }
-          ]
+          ],
+          subset_variants: inter_subset_variants
         },
         {
           name: "NotoSansJP",
