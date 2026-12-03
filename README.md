@@ -24,14 +24,17 @@ Discourse symlinks the fonts in vendor/assets/fonts to the public/fonts director
 
 ### Updating Inter
 
-Inter is served as Unicode subsets taken from the Google Fonts build that
-[Fontsource](https://fontsource.org/fonts/inter) publishes on npm. To update them to a
-version of `@fontsource-variable/inter`, run:
+`InterVariable.woff2` is the full upstream font. Discourse serves it as Unicode
+subsets cut from that file, so a page only downloads the characters it uses.
+After replacing it with a new upstream release, regenerate the subsets from the
+repository root:
 
 ```sh
-ruby script/update-inter.rb VERSION
+python3 -m venv .venv
+.venv/bin/python -m pip install -r script/requirements-inter.txt
+.venv/bin/python script/subset-inter.py
 ```
 
-Commit the subset files and `InterVariable-subsets.json` together.
-`InterVariable.woff2` is the full upstream font, kept for Discourse versions
-that do not load the subsets.
+The script keeps every OpenType feature and uses the ranges Google Fonts serves
+for Inter, plus files for the arrows, symbols and other characters those ranges
+leave out. Commit the subset files and `InterVariable-subsets.json` together.
