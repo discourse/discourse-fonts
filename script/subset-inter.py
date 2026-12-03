@@ -1,7 +1,7 @@
-"""Cut InterVariable.woff2 into Unicode-range subsets, keeping every OpenType feature.
+"""Cut InterVariable.woff2 into Unicode-range subsets.
 
 The script ranges are the ones Google Fonts serves for Inter, read from the
-Fontsource package on npm.
+pinned Fontsource package on npm.
 """
 
 import base64
@@ -17,7 +17,8 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.unicodedata import block
 
-FONTSOURCE_PACKAGE = "@fontsource-variable/inter@5.3.0"
+FONTSOURCE_TARBALL = "https://registry.npmjs.org/@fontsource-variable/inter/-/inter-5.3.0.tgz"
+FONTSOURCE_INTEGRITY = "sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA=="
 
 FONTS = Path(__file__).resolve().parents[1] / "vendor/assets/fonts"
 SOURCE = FONTS / "InterVariable.woff2"
@@ -38,18 +39,12 @@ EXTRA_BLOCKS = {
 }
 
 
-def fetch(url):
-    with urllib.request.urlopen(url) as response:
-        return response.read()
-
-
 def google_ranges():
-    name, _, version = FONTSOURCE_PACKAGE.rpartition("@")
-    dist = json.loads(fetch(f"https://registry.npmjs.org/{name}/{version}"))["dist"]
-    tarball = fetch(dist["tarball"])
+    with urllib.request.urlopen(FONTSOURCE_TARBALL, timeout=60) as response:
+        tarball = response.read()
     digest = base64.b64encode(hashlib.sha512(tarball).digest()).decode()
-    if dist["integrity"] != f"sha512-{digest}":
-        raise ValueError(f"{FONTSOURCE_PACKAGE} does not match its registry checksum")
+    if f"sha512-{digest}" != FONTSOURCE_INTEGRITY:
+        raise ValueError(f"{FONTSOURCE_TARBALL} does not match FONTSOURCE_INTEGRITY")
     with tarfile.open(fileobj=io.BytesIO(tarball)) as archive:
         return json.load(archive.extractfile("package/unicode.json"))
 
@@ -87,7 +82,7 @@ for name, ranges in google_ranges().items():
     points = parse(ranges) & cmap
     added = {p for p in cmap if block(chr(p)) in LATIN_BLOCKS} if name == "latin" else set()
     if added:
-        points, ranges = points | added, f"{ranges},{format_ranges(added)}"
+        points, ranges = points | added, format_ranges(parse(ranges) | added)
     subsets[name] = (points, ranges)
 
 covered = set().union(*(parse(ranges) | points for points, ranges in subsets.values()))
@@ -106,8 +101,8 @@ extras["rest"] = remaining
 subsets = {**{n: (p, format_ranges(p)) for n, p in extras.items() if p}, **subsets}
 
 manifest_path = FONTS / "InterVariable-subsets.json"
-previous = json.loads(manifest_path.read_text())["subsets"] if manifest_path.exists() else {}
-for name in previous.keys() - subsets.keys():
+previous = json.loads(manifest_path.read_text())["subsets"] if manifest_path.exists() else []
+for name in {entry["name"] for entry in previous} - subsets.keys():
     (FONTS / f"InterVariable-{name}.woff2").unlink(missing_ok=True)
 
 for name, (points, ranges) in subsets.items():
@@ -128,5 +123,5 @@ for name, (points, ranges) in subsets.items():
         if axes(built) != source_axes:
             raise ValueError(f"{name} has different variation axes from the source")
 
-manifest = {"subsets": {name: ranges for name, (_, ranges) in subsets.items()}}
+manifest = {"subsets": [{"name": name, "range": ranges} for name, (_, ranges) in subsets.items()]}
 manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
