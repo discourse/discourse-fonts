@@ -35,8 +35,10 @@ python3.13 -m venv .venv
 .venv/bin/python script/subset-inter.py
 ```
 
-The script downloads the Fontsource package pinned in it to read the ranges
-Google Fonts serves for Inter; update its URL and integrity to adopt newer
-ranges. It also adds files for the arrows, symbols and other characters those
-ranges leave out, except combining marks and private-use characters. Commit the
-subset files and `InterVariable-subsets.json` together.
+The Google Fonts ranges are vendored in `script/inter-unicode.json` from
+[`@fontsource-variable/inter@5.3.0`](https://unpkg.com/@fontsource-variable/inter@5.3.0/unicode.json)
+under the [SIL Open Font License](vendor/assets/fonts/Inter-License.txt).
+To update the ranges, copy `unicode.json` from the new package version and
+update the link above. The script also adds files for arrows, symbols and
+other characters outside those ranges, except combining marks and private-use
+characters. Commit the subset files and `InterVariable-subsets.json` together.

@@ -1,24 +1,12 @@
-"""Cut InterVariable.woff2 into Unicode-range subsets.
+"""Cut InterVariable.woff2 into Unicode-range subsets."""
 
-The script ranges are the ones Google Fonts serves for Inter, read from the
-pinned Fontsource package on npm.
-"""
-
-import base64
-import hashlib
-import io
 import json
-import tarfile
 import unicodedata
-import urllib.request
 from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.unicodedata import block
-
-FONTSOURCE_TARBALL = "https://registry.npmjs.org/@fontsource-variable/inter/-/inter-5.3.0.tgz"
-FONTSOURCE_INTEGRITY = "sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA=="
 
 FONTS = Path(__file__).resolve().parents[1] / "vendor/assets/fonts"
 SOURCE = FONTS / "InterVariable.woff2"
@@ -37,16 +25,6 @@ EXTRA_BLOCKS = {
         "Supplemental Arrows-A",
     },
 }
-
-
-def google_ranges():
-    with urllib.request.urlopen(FONTSOURCE_TARBALL, timeout=60) as response:
-        tarball = response.read()
-    digest = base64.b64encode(hashlib.sha512(tarball).digest()).decode()
-    if f"sha512-{digest}" != FONTSOURCE_INTEGRITY:
-        raise ValueError(f"{FONTSOURCE_TARBALL} does not match FONTSOURCE_INTEGRITY")
-    with tarfile.open(fileobj=io.BytesIO(tarball)) as archive:
-        return json.load(archive.extractfile("package/unicode.json"))
 
 
 def parse(ranges):
@@ -75,21 +53,25 @@ with TTFont(SOURCE) as font:
     cmap = set(font.getBestCmap())
     source_axes = axes(font)
 
-# Google's ranges overlap and browsers prefer the last matching face, so they
-# keep their order, latin last.
+google_ranges = json.loads(Path(__file__).with_name("inter-unicode.json").read_text())
+# Browsers prefer the last matching face when ranges overlap.
+latin_range = google_ranges.pop("latin")
+google_ranges["latin"] = latin_range
+
 subsets = {}
-for name, ranges in google_ranges().items():
+remaining = cmap.copy()
+for name, ranges in google_ranges.items():
     points = parse(ranges) & cmap
     added = {p for p in cmap if block(chr(p)) in LATIN_BLOCKS} if name == "latin" else set()
     if added:
         points, ranges = points | added, format_ranges(parse(ranges) | added)
     subsets[name] = (points, ranges)
+    remaining -= points
 
-covered = set().union(*(parse(ranges) | points for points, ranges in subsets.values()))
 # A combining mark only renders with its base letter's face, so a separate file
 # could not serve it. Private-use glyphs are only reached through features.
 remaining = {
-    p for p in cmap - covered
+    p for p in remaining
     if not 0xE000 <= p <= 0xF8FF and not unicodedata.category(chr(p)).startswith("M")
 }
 extras = {}
