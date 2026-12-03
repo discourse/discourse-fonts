@@ -1,42 +1,68 @@
-"""Cut InterVariable.woff2 into Unicode-range subsets, keeping every OpenType feature."""
+"""Cut InterVariable.woff2 into Unicode-range subsets, keeping every OpenType feature.
 
+The script ranges, and the extra characters Google adds to each file, are read
+from the Google Fonts build of Inter that Fontsource publishes on npm.
+"""
+
+import base64
+import hashlib
+import io
 import json
+import tarfile
 import unicodedata
+import urllib.request
 from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.unicodedata import block
+
+FONTSOURCE_PACKAGE = "@fontsource-variable/inter"
+FONTSOURCE_VERSION = "5.3.0"
 
 FONTS = Path(__file__).resolve().parents[1] / "vendor/assets/fonts"
 SOURCE = FONTS / "InterVariable.woff2"
 
-# The ranges Google Fonts serves for Inter. They overlap and browsers prefer the
-# last matching face, so latin stays last.
-GOOGLE_RANGES = {
-    "cyrillic-ext": "U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F",
-    "cyrillic": "U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116",
-    "greek-ext": "U+1F00-1FFF",
-    "greek": "U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF",
-    "vietnamese": "U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB",
-    "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF",
-    "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
-}
-# Google's Latin files also carry these marks so accented letters can be built.
-SHARED_MARKS = {"latin": {0x300, 0x301, 0x303, 0x309, 0x323}, "latin-ext": {0x300, 0x301, 0x303, 0x309, 0x323}}
 # Superscripts and subscripts sit with Latin to keep kerning in text like H₂O.
-LATIN_ADDITIONS = {"latin": [(0x2070, 0x209F)]}
+LATIN_ADDITIONS = {"latin": {"Superscripts and Subscripts"}}
 # Characters Inter has outside Google's ranges, split so a page using arrows
 # does not also download every other symbol.
 EXTRA_BLOCKS = {
-    "arrows": [(0x2190, 0x21FF)],
-    "symbols": [(0x2460, 0x24FF), (0x25A0, 0x25FF), (0x2600, 0x26FF), (0x2700, 0x27BF), (0x27F0, 0x27FF)],
+    "arrows": {"Arrows"},
+    "symbols": {
+        "Dingbats",
+        "Enclosed Alphanumerics",
+        "Geometric Shapes",
+        "Miscellaneous Symbols",
+        "Supplemental Arrows-A",
+    },
 }
+
+
+def fetch(url):
+    with urllib.request.urlopen(url) as response:
+        return response.read()
+
+
+def fontsource_files():
+    name = f"{FONTSOURCE_PACKAGE}/{FONTSOURCE_VERSION}"
+    dist = json.loads(fetch(f"https://registry.npmjs.org/{name}"))["dist"]
+    tarball = fetch(dist["tarball"])
+    digest = base64.b64encode(hashlib.sha512(tarball).digest()).decode()
+    if dist["integrity"] != f"sha512-{digest}":
+        raise ValueError(f"{name} does not match its registry checksum")
+    with tarfile.open(fileobj=io.BytesIO(tarball)) as archive:
+        return {
+            member.name.removeprefix("package/"): archive.extractfile(member).read()
+            for member in archive.getmembers()
+            if member.isfile()
+        }
 
 
 def parse(ranges):
     points = set()
     for part in ranges.split(","):
-        first, _, last = part.removeprefix("U+").partition("-")
+        first, _, last = part.strip().removeprefix("U+").partition("-")
         points.update(range(int(first, 16), int(last or first, 16) + 1))
     return points
 
@@ -52,6 +78,10 @@ def format_ranges(points):
     return ",".join(runs)
 
 
+def font_version(font):
+    return font["head"].fontRevision
+
+
 def axes(font):
     return [(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in font["fvar"].axes]
 
@@ -59,34 +89,41 @@ def axes(font):
 with TTFont(SOURCE) as font:
     cmap = set(font.getBestCmap())
     source_axes = axes(font)
+    source_version = font_version(font)
 
-def in_blocks(point, blocks):
-    return any(first <= point <= last for first, last in blocks)
+files = fontsource_files()
+# Google's ranges overlap and browsers prefer the last matching face, so the
+# package's order, with latin last, is kept.
+google_ranges = json.loads(files["unicode.json"])
+subsets = {}
+for name, ranges in google_ranges.items():
+    with TTFont(io.BytesIO(files[f"files/inter-{name}-standard-normal.woff2"])) as google:
+        if round(font_version(google), 3) != round(source_version, 3):
+            raise ValueError(f"{FONTSOURCE_PACKAGE}@{FONTSOURCE_VERSION} is built from a different Inter release")
+        advertised = parse(ranges)
+        # Google also puts a few characters outside the range in each file.
+        carried = set(google.getBestCmap()) - advertised
+    added = {p for p in cmap if block(chr(p)) in LATIN_ADDITIONS.get(name, set())}
+    subsets[name] = ((advertised & cmap) | added, carried & cmap, ranges + ("," + format_ranges(added) if added else ""))
 
-
-additions = {name: {p for p in cmap if in_blocks(p, blocks)} for name, blocks in LATIN_ADDITIONS.items()}
-covered = set().union(*(parse(r) for r in GOOGLE_RANGES.values()), *additions.values())
+covered = set().union(*(points | parse(ranges) for points, _, ranges in subsets.values()))
 remaining = {
     p for p in cmap - covered
     if not 0xE000 <= p <= 0xF8FF and not unicodedata.category(chr(p)).startswith("M")
 }
-subsets = {}
+extras = {}
 for name, blocks in EXTRA_BLOCKS.items():
-    points = {p for p in remaining if in_blocks(p, blocks)}
+    points = {p for p in remaining if block(chr(p)) in blocks}
     remaining -= points
-    subsets[name] = (points, format_ranges(points))
-subsets["rest"] = (remaining, format_ranges(remaining))
-for name, ranges in GOOGLE_RANGES.items():
-    added = additions.get(name, set())
-    subsets[name] = ((parse(ranges) & cmap) | added, ranges + ("," + format_ranges(added) if added else ""))
+    extras[name] = (points, set(), format_ranges(points))
+extras["rest"] = (remaining, set(), format_ranges(remaining))
 
 manifest = {}
-for name, (points, ranges) in subsets.items():
+for name, (points, carried, ranges) in {**extras, **subsets}.items():
     output = FONTS / f"InterVariable-{name}.woff2"
-    unicodes = sorted(points | SHARED_MARKS.get(name, set()))
     subset.main([
         str(SOURCE),
-        "--unicodes=" + ",".join(f"U+{p:04X}" for p in unicodes),
+        "--unicodes=" + ",".join(f"U+{p:04X}" for p in sorted(points | carried)),
         "--layout-features=*",
         "--name-IDs=*",
         "--flavor=woff2",
