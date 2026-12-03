@@ -63,14 +63,13 @@ def parse(ranges):
 
 
 def format_ranges(points):
-    runs, ordered = [], sorted(points)
-    start = previous = ordered[0]
-    for point in ordered[1:] + [None]:
-        if point != (previous + 1 if point is not None else None):
-            runs.append(f"U+{start:04X}" if start == previous else f"U+{start:04X}-{previous:04X}")
-            start = point
-        previous = point
-    return ",".join(runs)
+    runs = []
+    for point in sorted(points):
+        if runs and point == runs[-1][1] + 1:
+            runs[-1][1] = point
+        else:
+            runs.append([point, point])
+    return ",".join(f"U+{first:04X}" if first == last else f"U+{first:04X}-{last:04X}" for first, last in runs)
 
 
 def axes(font):
@@ -104,11 +103,14 @@ for name, blocks in EXTRA_BLOCKS.items():
 extras["rest"] = remaining
 subsets = {**{n: (p, format_ranges(p)) for n, p in extras.items() if p}, **subsets}
 
-for stale in FONTS.glob("InterVariable-*.woff2"):
-    if stale.stem.removeprefix("InterVariable-") not in subsets:
-        stale.unlink()
+manifest_path = FONTS / "InterVariable-subsets.json"
+previous = json.loads(manifest_path.read_text())["subsets"] if manifest_path.exists() else {}
+for name in previous.keys() - subsets.keys():
+    (FONTS / f"InterVariable-{name}.woff2").unlink(missing_ok=True)
 
-for name, (points, _) in subsets.items():
+for name, (points, ranges) in subsets.items():
+    if not points <= parse(ranges):
+        raise ValueError(f"{name} has characters outside its unicode-range")
     output = FONTS / f"InterVariable-{name}.woff2"
     subset.main([
         str(SOURCE),
@@ -125,4 +127,4 @@ for name, (points, _) in subsets.items():
             raise ValueError(f"{name} has different variation axes from the source")
 
 manifest = {"subsets": {name: ranges for name, (_, ranges) in subsets.items()}}
-(FONTS / "InterVariable-subsets.json").write_text(json.dumps(manifest, indent=2) + "\n")
+manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
