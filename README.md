@@ -21,3 +21,12 @@ gem 'discourse-fonts', path: '/path/to/discourse-fonts'
 ```
 
 Discourse symlinks the fonts in vendor/assets/fonts to the public/fonts directory, and it should update this symlink when you install the gem from the local path.
+
+### Updating Inter subsets
+
+The seven prebuilt subsets come from [`@fontsource-variable/inter@5.3.0`](https://www.npmjs.com/package/@fontsource-variable/inter/v/5.3.0).
+To update them, copy each `files/inter-<subset>-standard-normal.woff2` to
+`vendor/assets/fonts/InterVariable-<subset>.woff2`. In the same directory, copy `unicode.json` as `InterVariable-subsets.json`
+and `LICENSE` as `Inter-Fontsource-License.txt`. Update the version link above.
+These files support both weight and optical sizing. Older Discourse versions
+use the full `InterVariable.woff2`.
