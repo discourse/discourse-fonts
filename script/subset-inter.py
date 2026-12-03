@@ -1,7 +1,7 @@
 """Cut InterVariable.woff2 into Unicode-range subsets, keeping every OpenType feature.
 
-The script ranges, and the extra characters Google adds to each file, are read
-from the Google Fonts build of Inter that Fontsource publishes on npm.
+The script ranges are the ones Google Fonts serves for Inter, read from the
+Fontsource package on npm.
 """
 
 import base64
@@ -17,16 +17,15 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.unicodedata import block
 
-FONTSOURCE_PACKAGE = "@fontsource-variable/inter"
-FONTSOURCE_VERSION = "5.3.0"
+FONTSOURCE_PACKAGE = "@fontsource-variable/inter@5.3.0"
 
 FONTS = Path(__file__).resolve().parents[1] / "vendor/assets/fonts"
 SOURCE = FONTS / "InterVariable.woff2"
 
 # Superscripts and subscripts sit with Latin to keep kerning in text like H₂O.
-LATIN_ADDITIONS = {"latin": {"Superscripts and Subscripts"}}
-# Characters Inter has outside Google's ranges, split so a page using arrows
-# does not also download every other symbol.
+LATIN_BLOCKS = {"Superscripts and Subscripts"}
+# Characters outside Google's ranges, split so a page using arrows does not
+# also download every other symbol. Anything else goes to "rest".
 EXTRA_BLOCKS = {
     "arrows": {"Arrows"},
     "symbols": {
@@ -44,19 +43,15 @@ def fetch(url):
         return response.read()
 
 
-def fontsource_files():
-    name = f"{FONTSOURCE_PACKAGE}/{FONTSOURCE_VERSION}"
-    dist = json.loads(fetch(f"https://registry.npmjs.org/{name}"))["dist"]
+def google_ranges():
+    name, _, version = FONTSOURCE_PACKAGE.rpartition("@")
+    dist = json.loads(fetch(f"https://registry.npmjs.org/{name}/{version}"))["dist"]
     tarball = fetch(dist["tarball"])
     digest = base64.b64encode(hashlib.sha512(tarball).digest()).decode()
     if dist["integrity"] != f"sha512-{digest}":
-        raise ValueError(f"{name} does not match its registry checksum")
+        raise ValueError(f"{FONTSOURCE_PACKAGE} does not match its registry checksum")
     with tarfile.open(fileobj=io.BytesIO(tarball)) as archive:
-        return {
-            member.name.removeprefix("package/"): archive.extractfile(member).read()
-            for member in archive.getmembers()
-            if member.isfile()
-        }
+        return json.load(archive.extractfile("package/unicode.json"))
 
 
 def parse(ranges):
@@ -78,10 +73,6 @@ def format_ranges(points):
     return ",".join(runs)
 
 
-def font_version(font):
-    return font["head"].fontRevision
-
-
 def axes(font):
     return [(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in font["fvar"].axes]
 
@@ -89,24 +80,18 @@ def axes(font):
 with TTFont(SOURCE) as font:
     cmap = set(font.getBestCmap())
     source_axes = axes(font)
-    source_version = font_version(font)
 
-files = fontsource_files()
-# Google's ranges overlap and browsers prefer the last matching face, so the
-# package's order, with latin last, is kept.
-google_ranges = json.loads(files["unicode.json"])
+# name -> (characters to keep, unicode-range). Google's ranges overlap and
+# browsers prefer the last matching face, so they keep their order, latin last.
 subsets = {}
-for name, ranges in google_ranges.items():
-    with TTFont(io.BytesIO(files[f"files/inter-{name}-standard-normal.woff2"])) as google:
-        if round(font_version(google), 3) != round(source_version, 3):
-            raise ValueError(f"{FONTSOURCE_PACKAGE}@{FONTSOURCE_VERSION} is built from a different Inter release")
-        advertised = parse(ranges)
-        # Google also puts a few characters outside the range in each file.
-        carried = set(google.getBestCmap()) - advertised
-    added = {p for p in cmap if block(chr(p)) in LATIN_ADDITIONS.get(name, set())}
-    subsets[name] = ((advertised & cmap) | added, carried & cmap, ranges + ("," + format_ranges(added) if added else ""))
+for name, ranges in google_ranges().items():
+    points = parse(ranges) & cmap
+    added = {p for p in cmap if block(chr(p)) in LATIN_BLOCKS} if name == "latin" else set()
+    if added:
+        points, ranges = points | added, f"{ranges},{format_ranges(added)}"
+    subsets[name] = (points, ranges)
 
-covered = set().union(*(points | parse(ranges) for points, _, ranges in subsets.values()))
+covered = set().union(*(parse(ranges) | points for points, ranges in subsets.values()))
 remaining = {
     p for p in cmap - covered
     if not 0xE000 <= p <= 0xF8FF and not unicodedata.category(chr(p)).startswith("M")
@@ -115,15 +100,19 @@ extras = {}
 for name, blocks in EXTRA_BLOCKS.items():
     points = {p for p in remaining if block(chr(p)) in blocks}
     remaining -= points
-    extras[name] = (points, set(), format_ranges(points))
-extras["rest"] = (remaining, set(), format_ranges(remaining))
+    extras[name] = points
+extras["rest"] = remaining
+subsets = {**{n: (p, format_ranges(p)) for n, p in extras.items() if p}, **subsets}
 
-manifest = {}
-for name, (points, carried, ranges) in {**extras, **subsets}.items():
+for stale in FONTS.glob("InterVariable-*.woff2"):
+    if stale.stem.removeprefix("InterVariable-") not in subsets:
+        stale.unlink()
+
+for name, (points, _) in subsets.items():
     output = FONTS / f"InterVariable-{name}.woff2"
     subset.main([
         str(SOURCE),
-        "--unicodes=" + ",".join(f"U+{p:04X}" for p in sorted(points | carried)),
+        "--unicodes=" + ",".join(f"U+{p:04X}" for p in sorted(points)),
         "--layout-features=*",
         "--name-IDs=*",
         "--flavor=woff2",
@@ -134,6 +123,6 @@ for name, (points, carried, ranges) in {**extras, **subsets}.items():
             raise ValueError(f"{name} is missing characters from the source")
         if axes(built) != source_axes:
             raise ValueError(f"{name} has different variation axes from the source")
-    manifest[name] = ranges
 
-(FONTS / "InterVariable-subsets.json").write_text(json.dumps({"subsets": manifest}, indent=2) + "\n")
+manifest = {"subsets": {name: ranges for name, (_, ranges) in subsets.items()}}
+(FONTS / "InterVariable-subsets.json").write_text(json.dumps(manifest, indent=2) + "\n")

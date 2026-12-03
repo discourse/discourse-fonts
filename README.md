@@ -36,7 +36,6 @@ python3 -m venv .venv
 ```
 
 The script keeps every OpenType feature. It reads the ranges Google Fonts serves
-for Inter from the Fontsource package pinned in the script, which must be built
-from the same Inter release, and adds files for the arrows, symbols and other
-characters those ranges leave out. Commit the subset files and
-`InterVariable-subsets.json` together.
+for Inter from the Fontsource package pinned in the script, and adds files for
+the arrows, symbols and other characters those ranges leave out. Commit the
+subset files and `InterVariable-subsets.json` together.
