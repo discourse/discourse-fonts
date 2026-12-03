@@ -68,8 +68,8 @@ for name, ranges in google_ranges.items():
     subsets[name] = (points, ranges)
     remaining -= points
 
-# A combining mark only renders with its base letter's face, so a separate file
-# could not serve it. Private-use glyphs are only reached through features.
+# A separate subset for leftover marks would lose their positioning with base letters.
+# Private-use glyphs are reached through font features.
 remaining = {
     p for p in remaining
     if not 0xE000 <= p <= 0xF8FF and not unicodedata.category(chr(p)).startswith("M")
