@@ -91,6 +91,8 @@ for name, ranges in google_ranges().items():
     subsets[name] = (points, ranges)
 
 covered = set().union(*(parse(ranges) | points for points, ranges in subsets.values()))
+# A combining mark only renders with its base letter's face, so a separate file
+# could not serve it. Private-use glyphs are only reached through features.
 remaining = {
     p for p in cmap - covered
     if not 0xE000 <= p <= 0xF8FF and not unicodedata.category(chr(p)).startswith("M")

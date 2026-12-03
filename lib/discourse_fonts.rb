@@ -9,6 +9,18 @@ module DiscourseFonts
     File.expand_path("../../vendor/assets/fonts", __FILE__)
   end
 
+  # The ranges overlap and browsers prefer the last matching face, so the manifest order (latin last) is kept.
+  def self.inter_subset_variants
+    manifest = JSON.parse(File.read(File.join(path_for_fonts, "InterVariable-subsets.json")))
+    manifest["subsets"].map do |subset, range|
+      variant = { filename: "InterVariable-#{subset}.woff2", format: "woff2", weight: "100 900", unicode_range: range }
+      # Latin holds the space, digits and punctuation every page needs. Text using
+      # another subset shows in a fallback font while it loads instead of hiding.
+      variant[:font_display] = "swap" if subset != "latin"
+      variant
+    end
+  end
+
   def self.fonts
     @fonts ||=
       [
@@ -56,14 +68,7 @@ module DiscourseFonts
           font_feature_settings: "'calt' 0",
           # calt is enabled by default, but we need to disable it so it does no conflict with markdown typographer which
           # performs similar oprations.
-          # The ranges overlap and browsers prefer the last matching face, so keep the manifest order (latin last).
-          subset_variants: JSON.parse(File.read(File.join(path_for_fonts, "InterVariable-subsets.json")))["subsets"].map do |subset, range|
-            variant = { filename: "InterVariable-#{subset}.woff2", format: "woff2",
-                        weight: "100 900", unicode_range: range }
-            # Other subsets are often first needed after page load, and blocking would hide the whole line until they download.
-            variant[:font_display] = "swap" if subset != "latin"
-            variant
-          end,
+          subset_variants: inter_subset_variants,
           # Inter is variable font, so the same file is used for all weights.
           variants: [
             {
