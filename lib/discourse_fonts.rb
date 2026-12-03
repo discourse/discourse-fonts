@@ -9,13 +9,11 @@ module DiscourseFonts
     File.expand_path("../../vendor/assets/fonts", __FILE__)
   end
 
-  # The ranges overlap and browsers prefer the last matching face, so the manifest order (latin last) is kept.
   def self.inter_subset_variants
     manifest = JSON.parse(File.read(File.join(path_for_fonts, "InterVariable-subsets.json")))
     manifest["subsets"].map do |subset, range|
       variant = { filename: "InterVariable-#{subset}.woff2", format: "woff2", weight: "100 900", unicode_range: range }
-      # Latin holds the space, digits and punctuation every page needs. Text using
-      # another subset shows in a fallback font while it loads instead of hiding.
+      # Swap so text needing a later subset never hides; latin, needed for first paint, keeps the default.
       variant[:font_display] = "swap" if subset != "latin"
       variant
     end

@@ -80,8 +80,8 @@ with TTFont(SOURCE) as font:
     cmap = set(font.getBestCmap())
     source_axes = axes(font)
 
-# name -> (characters to keep, unicode-range). Google's ranges overlap and
-# browsers prefer the last matching face, so they keep their order, latin last.
+# Google's ranges overlap and browsers prefer the last matching face, so they
+# keep their order, latin last.
 subsets = {}
 for name, ranges in google_ranges().items():
     points = parse(ranges) & cmap
