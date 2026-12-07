@@ -9,7 +9,7 @@ module DiscourseFonts
     File.expand_path("../../vendor/assets/fonts", __FILE__)
   end
 
-  def self.inter_subset_variants
+  def self.inter_variants
     manifest = JSON.parse(File.read(File.join(path_for_fonts, "InterVariable-subsets.json")))
     manifest["subsets"].map do |subset|
       {
@@ -21,7 +21,7 @@ module DiscourseFonts
       }
     end
   end
-  private_class_method :inter_subset_variants
+  private_class_method :inter_variants
 
   def self.fonts
     @fonts ||=
@@ -70,15 +70,7 @@ module DiscourseFonts
           font_feature_settings: "'calt' 0",
           # calt is enabled by default, but we need to disable it so it does no conflict with markdown typographer which
           # performs similar oprations.
-          # Inter is variable font, so the same file is used for all weights.
-          variants: [
-            {
-              filename: "InterVariable.woff2",
-              format: "woff2",
-              weight: "100 900"
-            }
-          ],
-          subset_variants: inter_subset_variants
+          variants: inter_variants
         },
         {
           name: "NotoSansJP",

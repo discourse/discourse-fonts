@@ -8,8 +8,9 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.unicodedata import block
 
-FONTS = Path(__file__).resolve().parents[1] / "vendor/assets/fonts"
-SOURCE = FONTS / "InterVariable.woff2"
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "src/InterVariable.woff2"
+FONTS = ROOT / "vendor/assets/fonts"
 
 # Superscripts and subscripts sit with Latin to keep kerning in text like H₂O.
 LATIN_BLOCKS = {"Superscripts and Subscripts"}

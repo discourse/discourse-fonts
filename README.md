@@ -24,10 +24,10 @@ Discourse symlinks the fonts in vendor/assets/fonts to the public/fonts director
 
 ### Updating Inter
 
-`InterVariable.woff2` is the full upstream font. Discourse serves it as Unicode
-subsets cut from that file, so a page only downloads the characters it uses.
-After replacing it with a new upstream release, regenerate the subsets from the
-repository root with Python 3.13:
+`src/InterVariable.woff2` is the full upstream font. It is not part of the gem:
+Discourse serves Unicode subsets cut from it, so a page only downloads the
+characters it uses. After replacing it with a new upstream release, regenerate
+the subsets from the repository root with Python 3.13:
 
 ```sh
 python3.13 -m venv .venv
