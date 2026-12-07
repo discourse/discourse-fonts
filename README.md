@@ -21,3 +21,24 @@ gem 'discourse-fonts', path: '/path/to/discourse-fonts'
 ```
 
 Discourse symlinks the fonts in vendor/assets/fonts to the public/fonts directory, and it should update this symlink when you install the gem from the local path.
+
+### Updating Inter
+
+`src/InterVariable.woff2` is the full upstream font. It is not part of the gem:
+Discourse serves Unicode subsets cut from it, so a page only downloads the
+characters it uses. After replacing it with a new upstream release, regenerate
+the subsets from the repository root with Python 3.13:
+
+```sh
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r script/requirements-inter.txt
+.venv/bin/python script/subset-inter.py
+```
+
+The Google Fonts ranges are vendored in `script/inter-unicode.json` from
+[`@fontsource-variable/inter@5.3.0`](https://unpkg.com/@fontsource-variable/inter@5.3.0/unicode.json)
+under the [SIL Open Font License](vendor/assets/fonts/Inter-License.txt).
+To update the ranges, copy `unicode.json` from the new package version and
+update the link above. The script also adds files for arrows, symbols and
+other characters outside those ranges, except combining marks and private-use
+characters. Commit the subset files and `InterVariable-subsets.json` together.
